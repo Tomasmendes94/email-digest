@@ -39,9 +39,8 @@ def weekly_digest(request):
     - Format as a beautiful HTML email.
     """
 
-    # This is where the 'Grounding' happens
     response = client.models.generate_content(
-        model="gemini-2.0-flash", # Use Flash for speed or Pro for deep research
+        model="gemini-3-pro-preview", 
         contents=prompt,
         config=types.GenerateContentConfig(
             tools=[types.Tool(google_search=types.GoogleSearch())]
