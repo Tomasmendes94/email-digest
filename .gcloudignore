@@ -1,0 +1,9 @@
+.git
+.gitignore
+__pycache__
+venv/
+.env.yaml
+gcloud
+/gcloud/
+gcloud/
+# We ignore the secrets file generally, but we will explicitly flags it in the deploy command
