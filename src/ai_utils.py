@@ -1,11 +1,10 @@
-import typing
 import json
+from typing_extensions import TypedDict
 from google import genai
 from google.genai import types
 import config
 
-# Define the output schema structure
-class EmailContent(typing.TypedDict):
+class EmailContent(TypedDict):
     subject: str
     body_html: str
 

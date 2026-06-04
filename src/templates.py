@@ -21,8 +21,19 @@ DIGEST_TEMPLATES = {
     "music": {
         "subject_prefix": "[Sound Check]",
         "prompt": """
-            Find 3 new album releases or singles from Portuguese indie artists or global rock bands released in the last 7 days. 
+            Find 3 new album releases or singles from Portuguese indie artists or global rock bands released in the last 7 days.
             Also check for concert announcements in Lisbon for the coming month.
+        """
+    },
+    "hermes": {
+        "type": "tracker",
+        "subject_prefix": "[Hermès Alert]",
+        "url": "https://www.hermes.com/pt/en/category/leather-goods/bags-and-clutches/",
+        "prompt": """
+            You are formatting an email alert about NEW products just spotted on the Hermès website.
+            Create a beautiful, clean HTML email listing each new product with its name, color, price, and a direct link.
+            Use elegant, minimal styling. Group by product name if there are color variants.
+            Add a short excited intro line. Keep it concise and scannable.
         """
     }
 }
