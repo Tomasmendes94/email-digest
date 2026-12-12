@@ -3,3 +3,13 @@ gcloud
 gcloud/
 /gcloud
 ./gcloud
+.venv/
+.preview/
+token.json
+
+# secrets and local files
+credentials.json
+src/.env.yaml
+.claude/
+__pycache__/
+gclud/

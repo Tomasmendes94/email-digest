@@ -1,8 +1,7 @@
 functions-framework==3.*
 google-genai
+pydantic
 google-api-python-client
-google-auth-oauthlib
-typing_extensions
-requests
-beautifulsoup4
+google-auth
 google-cloud-storage
+requests

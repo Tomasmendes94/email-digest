@@ -1,54 +1,61 @@
 import functions_framework
-from templates import DIGEST_TEMPLATES
-import email_utils
 import ai_utils
-import hermes_utils
 import config
+import email_template
+import email_utils
+import sources
+import state
+
+
+def find_new_releases(previous):
+    """
+    Returns (new_releases, current_state, first_run).
+    On the first run nothing is "new", so the latest release of each track is sent as a baseline.
+    """
+    mxcli = sources.fetch_mxcli_releases()
+    studio_pro = sources.fetch_studio_pro_releases()
+    current = {"mxcli": [r["id"] for r in mxcli], "studiopro": [r["id"] for r in studio_pro]}
+
+    if previous is None:
+        return mxcli[:1] + sources.latest_per_major(studio_pro)[:2], current, True
+
+    seen = set(previous.get("mxcli", [])) | set(previous.get("studiopro", []))
+    new = [r for r in mxcli + studio_pro if r["id"] not in seen]
+    return new, current, False
+
+
+def run(dry_run=False):
+    previous = state.load_state(config.GCS_BUCKET, config.STATE_BLOB)
+    new, current, first_run = find_new_releases(previous)
+
+    if not new:
+        return "No new releases."
+
+    releases = new[:config.MAX_RELEASES_PER_EMAIL]
+    digest, model = ai_utils.summarize_releases(releases)
+    body_html, body_text = email_template.render_email(releases, digest, model, first_run)
+
+    versions = ", ".join(
+        f"{email_template.PRODUCTS[r['product']]['name']} {r['version']}" for r in releases)
+    subject = f"[Release Watch] {versions}"
+
+    if dry_run:
+        return subject, body_html
+
+    email_utils.send_mail(email_utils.get_gmail_service(), config.USER_EMAIL,
+                          subject, body_html, body_text)
+    # Save only after the email went out, so a failed send is retried tomorrow
+    state.save_state(config.GCS_BUCKET, config.STATE_BLOB, current)
+    return f"Sent: {subject}"
+
 
 @functions_framework.http
-def router_digest(request):
-    """
-    Cloud Function Entry Point.
-    Expected JSON: {"id": "social"}
-    """
-    request_json = request.get_json(silent=True)
-    
-    # 1. Validate Request
-    if not request_json or 'id' not in request_json:
-        return "Error: Missing 'id' in JSON payload", 400
-
-    digest_id = request_json['id']
-    
-    if digest_id not in DIGEST_TEMPLATES:
-        return f"Error: Unknown digest ID '{digest_id}'", 400
-
-    # 2. Load Configuration
-    template = DIGEST_TEMPLATES[digest_id]
-    
+def release_watch(request):
+    """Cloud Function entry point, triggered daily by Cloud Scheduler."""
     try:
-        gmail_service = email_utils.get_gmail_service()
-
-        if template.get('type') == 'tracker':
-            products = hermes_utils.fetch_products(template['url'])
-            previous = hermes_utils.load_snapshot(config.GCS_BUCKET, config.HERMES_SNAPSHOT_BLOB)
-            added, removed = hermes_utils.diff_products(products, previous)
-            hermes_utils.save_snapshot(config.GCS_BUCKET, config.HERMES_SNAPSHOT_BLOB, products)
-
-            if not added and not removed:
-                return f"No changes. Total on page: {len(products)}", 200
-
-            subject = f"{template['subject_prefix']} {len(added)} new, {len(removed)} removed"
-            body = hermes_utils.build_email_html(added, removed)
-            email_utils.send_mail(gmail_service, config.HERMES_RECIPIENTS, subject, body)
-            return f"Success: {len(added)} added, {len(removed)} removed", 200
-
-        else:
-            # Digest flow: history context + AI generation
-            history = email_utils.get_filtered_history(gmail_service, template['subject_prefix'])
-            content = ai_utils.generate_digest_content(template, history)
-            email_utils.send_mail(gmail_service, config.USER_EMAIL, content['subject'], content['body_html'])
-            return f"Success: Sent digest '{content['subject']}'", 200
-
+        result = run()
+        print(result)
+        return result, 200
     except Exception as e:
         print(f"Runtime Error: {e}")
-        return f"Internal Error: {str(e)}", 500
+        return f"Internal Error: {e}", 500
